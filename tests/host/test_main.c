@@ -10,6 +10,7 @@
 #include "../../src/core/xb_usbdesc.h"
 #include "../../src/core/xb_sm.h"
 #include "../../src/core/xb_diag.h"
+#include "../../src/core/xb_packet_queue.h"
 
 static int g_total, g_fail;
 static const char *g_test = "";
@@ -372,6 +373,22 @@ TEST(usb_find_rndis_needs_bulk_pair)
     EXPECT_EQ(XB_ERR_NOT_FOUND, xb_usb_find_rndis(c, sizeof c, &f));
 }
 
+/* ---------- packet queue regression ---------- */
+TEST(packet_queue_skips_corrupt_slot)
+{
+    xb_packet_queue q; const uint8_t *pkt = NULL; uint32_t len = 0; uint8_t out[8]; uint32_t got = 0;
+    static const uint8_t good[4] = { 1, 2, 3, 4 };
+    xb_packet_queue_init(&q);
+    EXPECT_EQ(1, xb_packet_queue_push(&q, good, sizeof good));
+    q.slots[q.tail & XB_PACKET_QUEUE_MASK].length = 0u;   /* simulate a corrupt head slot */
+    EXPECT_EQ(0, xb_packet_queue_peek_read(&q, &pkt, &len));
+    EXPECT_EQ(0, xb_packet_queue_count(&q));               /* corrupt slot was discarded */
+    EXPECT_EQ(1, xb_packet_queue_push(&q, good, sizeof good));
+    EXPECT_EQ(1, xb_packet_queue_pop(&q, out, sizeof out, &got));
+    EXPECT_EQ(4, got);
+    EXPECT_EQ(3, out[2]);
+}
+
 /* ---------- diagnostics ---------- */
 TEST(diag_counters)
 {
@@ -453,6 +470,7 @@ int main(void)
     RUN(usb_find_rndis_not_found_and_malformed);
     RUN(usb_find_rndis_needs_bulk_pair);
     RUN(diag_counters);
+    RUN(packet_queue_skips_corrupt_slot);
     RUN(fuzz_lite_parsers_never_crash);
     printf("SUMMARY: %d checks, %d failed\n", g_total, g_fail);
     return g_fail ? 1 : 0;

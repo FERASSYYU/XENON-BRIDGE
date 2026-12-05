@@ -70,7 +70,7 @@ jobs:
         run: |
           # Bootstrap downloads and verifies GNU sources; WORK is removed afterwards to save disk.
           export XSDK_ROOT="$GITHUB_WORKSPACE/xsdk" XSDK_TOOLCHAIN
-          PLUGIN_BASE=0x91429000 ./tools/build_xex_probe.sh --bootstrap || true
+          PLUGIN_BASE=0x91429000 ./tools/build_xex_probe.sh --bootstrap
           test -x "$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-gcc" || { echo "::error::toolchain bootstrap failed, see log above"; exit 1; }
           rm -rf "${XSDK_TOOLCHAIN}-work"
           df -h /

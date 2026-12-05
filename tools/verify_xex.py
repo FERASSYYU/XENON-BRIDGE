@@ -8,7 +8,7 @@ XEX2 header (big-endian): magic 'XEX2', module_flags, pe_data_offset, reserved,
 security_info_offset, optional_header_count (xenia:src/xenia/kernel/util/xex2_info.h).
 Module flag values follow xsdk tools/elf2xex.py: TITLE=0x1, SYSTEM_DLL=0x0A.
 """
-import argparse, json, struct, sys
+import argparse, json, os, struct, sys
 
 MODULE_TITLE = 0x1
 MODULE_DLL = 0x8
@@ -16,7 +16,10 @@ MODULE_DLL = 0x8
 
 def verify(path, expect_plugin, min_size=0x1000):
     errors, info = [], {}
+    MAX_BYTES = 64 * 1024 * 1024
     try:
+        if os.path.getsize(path) > MAX_BYTES:
+            return [f"file larger than {MAX_BYTES} bytes; not a plausible plugin XEX"], {}
         data = open(path, "rb").read()
     except OSError as e:
         return [f"cannot read {path}: {e}"], info

@@ -38,6 +38,10 @@ def main():
     except Exception:
         commit = "unknown"
 
+    names = [os.path.basename(f) for f in files]
+    if len(set(names)) != len(names):
+        print(f"ERROR: duplicate file names in package: {names}", file=sys.stderr)
+        return 1
     sums = {os.path.basename(f): sha256(f) for f in files}
     manifest = {
         "project": "XENON-BRIDGE",

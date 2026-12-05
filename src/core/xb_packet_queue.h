@@ -126,8 +126,11 @@ static inline int xb_packet_queue_peek_read(xb_packet_queue *queue,
         return 0;
 
     length = queue->slots[tail & XB_PACKET_QUEUE_MASK].length;
-    if (length == 0u || length > XB_PACKET_MAX_BYTES)
+    if (length == 0u || length > XB_PACKET_MAX_BYTES) {
+        /* Corrupt slot: discard it so later packets are not blocked forever. Consumer-only write. */
+        __atomic_store_n(&queue->tail, tail + 1u, __ATOMIC_RELEASE);
         return 0;
+    }
     queue->read_reserved = 1u;
     queue->read_reserve_tail = tail;
     *packet_out = queue->slots[tail & XB_PACKET_QUEUE_MASK].bytes;
