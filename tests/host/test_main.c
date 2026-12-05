@@ -64,7 +64,7 @@ TEST(build_rejects_bad_args)
     EXPECT_EQ(XB_ERR_BAD_ARG, xb_rndis_build_init(NULL, 100, 1, 1, &n));
     EXPECT_EQ(XB_ERR_BAD_ARG, xb_rndis_build_set(b, sizeof b, 1, 1, NULL, 4, &n));
     {
-        uint8_t big[2048]; uint8_t info[2048] = { 0 };
+        uint8_t big[2048]; static const uint8_t info[2048] = { 0 };
         EXPECT_EQ(XB_ERR_BAD_LENGTH, xb_rndis_build_set(big, sizeof big, 1, 1, info, 0xFFFFFFF0u, &n));
         EXPECT_EQ(XB_ERR_BAD_LENGTH, xb_rndis_build_set(big, sizeof big, 1, 1, info, 1100, &n));
     }

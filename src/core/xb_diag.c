@@ -2,8 +2,8 @@
 #include "xb_diag.h"
 
 void xb_diag_init(xb_diag *d) { memset(d, 0, sizeof(*d)); d->state = XB_ST_DETACHED; }
-void xb_diag_rx(xb_diag *d, uint32_t n) { d->rx_packets++; d->rx_bytes += n; }
-void xb_diag_tx(xb_diag *d, uint32_t n) { d->tx_packets++; d->tx_bytes += n; }
+void xb_diag_rx(xb_diag *d, uint32_t frame_len) { d->rx_packets++; d->rx_bytes += frame_len; }
+void xb_diag_tx(xb_diag *d, uint32_t frame_len) { d->tx_packets++; d->tx_bytes += frame_len; }
 void xb_diag_rx_malformed(xb_diag *d, xb_status why)
 {
     d->rx_dropped_malformed++;
