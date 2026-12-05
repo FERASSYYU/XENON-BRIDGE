@@ -54,7 +54,7 @@ Updated 2026-12-05 on branch `feature/host-core-and-ci`.
 | 8.x | Guide UI research/feasibility | 3 | L2 | L0 | not started |  |
 | 9.1 | Toolchain analysis | 3 | L2 | L1 | partial: options compared from source; no build attempted | docs/build/TOOLCHAIN_ANALYSIS.md |
 | 9.3 | Xbox plugin build proof | 6 | L5 | L0 | BLOCKED: no toolchain here |  |
-| 10.x | Workflows A, B, C, E, F written; D gated | 4 | L4 | L3 | implemented, never run on GitHub | docs/build/CI_PIPELINE.md |
+| 10.x | Workflows A, B, C, E, F written; D gated | 4 | L4 | L4 | host jobs green on GitHub (run 47522895928); xbox-build never executed | docs/build/CI_PIPELINE.md |
 | 11.x | Unit + malformed + fuzz-lite tests | 4 | L4 | L4 | done (171 checks pass, plain and ASan/UBSan) | docs/testing/HOST_TEST_RESULTS.md |
 | 11.i | Integration tests with mock transport | 2 | L4 | L0 | not started |  |
 | 14.x | Trinity hardware test plan written | 1 | L2 | L2 | done (plan only; all tests NOT RUN) | docs/testing/TRINITY_HARDWARE_TEST_PLAN.md |
