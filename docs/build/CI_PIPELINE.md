@@ -1,6 +1,6 @@
 # CI pipeline (`.github/workflows/ci.yml`)
 
-No workflow run has happened yet; the YAML parses locally and each step's command was run locally where possible (not cppcheck or libFuzzer).
+First run on GitHub (run 47522895928, commit `Fix cppcheck style findings`): all host jobs passed, including cppcheck, gcc -fanalyzer and 2 x 60 s libFuzzer; `xbox-build` was skipped. The first run (47522532071) failed on three cppcheck style findings, which were fixed.
 
 | Job | Purpose | Fails when |
 |---|---|---|

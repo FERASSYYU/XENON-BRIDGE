@@ -7,5 +7,5 @@
 - Android RNDIS behaviour varies by device; the synthetic descriptor in tests is not a phone capture.
 - NetUsb360/CUsbEnet source must not be copied: GPL-2.0-only and a stated Microsoft-driver provenance (see `docs/research/DEPENDENCY_AUDIT.md`).
 - XENON-BRIDGE has **no license file yet**. The owner must choose one; that choice constrains what may be incorporated.
-- CI has never run on GitHub; cppcheck and libFuzzer were not run locally.
+- CI host jobs pass on GitHub (run 47522895928), but only 60 s of libFuzzer per target has run, and the `xbox-build` job has never executed.
 - Guide menu integration is unresearched and may be impossible.

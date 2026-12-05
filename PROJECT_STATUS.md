@@ -2,7 +2,7 @@
 
 Updated 2026-12-05 on branch `feature/host-core-and-ci`.
 
-**Overall progress: 17/88 task weight = 19%.** A task counts only when it reaches its own target evidence level; partial work earns 0. Hardware tasks are weighted heavily on purpose and stay visible.
+**Overall progress: 21/88 task weight = 23%.** A task counts only when it reaches its own target evidence level; partial work earns 0. Hardware tasks are weighted heavily on purpose and stay visible.
 
 ## Evidence levels
 0 not investigated, 1 researched, 2 source verified, 3 implemented, 4 software tested, 5 build verified, 6 hardware verified.
@@ -25,7 +25,7 @@ Updated 2026-12-05 on branch `feature/host-core-and-ci`.
 | 7 Implementation | 1 | 9 |
 | 8 Guide UI | 0 | 3 |
 | 9 Build | 0 | 9 |
-| 10 CI | 0 | 4 |
+| 10 CI | 4 | 4 |
 | 11 Testing | 4 | 6 |
 | 14 Hardware | 1 | 13 |
 

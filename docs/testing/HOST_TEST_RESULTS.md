@@ -41,6 +41,6 @@ Per-check lines (name, expected, actual, PASS/FAIL, source path) are in `build/p
 
 ## Not run here
 
-- libFuzzer targets (`make fuzz`): the clang libFuzzer runtime is missing from this environment, so they were not executed here. The `fuzz_lite_parsers_never_crash` test (200,000 deterministic mutations under ASan/UBSan) ran instead. CI runs the libFuzzer targets for 60 s each; no CI run has happened yet.
-- cppcheck: not installed here; first run is in CI. `gcc -fanalyzer -Wconversion` on `src/core/*.c` was clean locally.
+- libFuzzer targets (`make fuzz`): the runtime is missing from this environment. CI ran them for 60 s each on GitHub (run 47522895928) with no crash; that is a short run, not a coverage claim.
+- cppcheck: not installed here; it ran in CI and passed after three style fixes. `gcc -fanalyzer -Wconversion` was clean locally and in CI.
 - Xbox build and all hardware tests: not run (see `PROJECT_STATUS.md`).

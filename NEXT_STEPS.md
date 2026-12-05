@@ -1,6 +1,6 @@
 # Next engineering actions
 
-1. Push the branch, let CI run, fix whatever it finds (cppcheck, libFuzzer).
+1. Review and merge branch `feature/host-core-and-ci` (CI host jobs are green).
 2. Owner decisions: project license; correct URLs for `Free60Project/xkelib` and `xeghosted/xex-wine-build`; which toolchain to target (xsdk or a legal XDK).
 3. Capture descriptors from the target phone with tethering on (procedure still to be written, Phase 4) so descriptor handling can be validated.
 4. Finish audits: CUsbEnet comparison, xkelib API map, NetUsb360 threading/memory/teardown; record each USB and Nic API with evidence level.
