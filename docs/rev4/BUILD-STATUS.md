@@ -1,28 +1,29 @@
-# Build status (REV4 pass)
+# Build status (REV4)
 
-Date: 2026-12-05. Branch `feature/host-core-and-ci`. Not pushed (REV3 git-safety rule: no push without explicit authorization).
+Updated 2026-12-05. Branch `feature/host-core-and-ci`.
 
-| Item | Status | Evidence |
+## Result: XEX PRODUCED on GitHub-hosted runner (H0 and structural H1 met)
+
+Workflow: `.github/workflows/xex-build.yml`, run **47549901200**, job `build-xex`: **success**.
+
+| Item | Value | Evidence |
 |---|---|---|
-| Host core and REV3 tests | Pass | `make test` 171 checks; `make rev3` all groups pass |
-| xex_probe syntax against real xsdk headers | Pass (compile check only) | `gcc -std=c99 -fsyntax-only -I<xsdk>/include -I<xsdk>/include/xsdk xex_probe/plugin_probe.c` with xsdk `main` checkout (2026-11-16) |
-| PowerPC cross-compiler (`powerpc-xsdk-elf-gcc`) | **Not available** | xsdk bootstrap downloads GNU binutils/GCC/newlib from ftp.gnu.org and sourceware.org; both return no connection (HTTP 000) from this environment |
-| Prebuilt xsdk toolchain | **Not available** | No GitHub release on `xenosworks/xsdk`; GitHub API access to other repos is restricted |
-| `XENON-BRIDGE.xex` (H0) | **BLOCKED** | Requires the toolchain above. No XEX was produced. Nothing was faked. |
-| XEX structure verification (H1) | BLOCKED | `tools/verify_xex.py --plugin` is ready and self-tested on synthetic headers only |
-| DashLaunch load (H2) | BLOCKED | No XEX, no console |
+| Toolchain | xsdk `9e6de98f6b5d737bce0fecd2864edae94bdd2637`, GCC 15.3.0, binutils 2.47, newlib 4.6.0.20260123 (bootstrap downloads, SHA-256 verified by xsdk's script) | job log, `Build toolchain` step |
+| Probe XEX | `xenon_bridge_probe.xex`, 16384 bytes | job log, `XEX2 container check: PASS` |
+| SHA-256 | `505dd329a1eae151dfebc99aad4f01a39b1f7afd0510d3e6fd34599a725cef6d` | job log, `package_release.py` output |
+| Structure | magic `XEX2`, module_flags `0x0A` (DLL bit set, title bit clear), pe_data_offset 4096, optional headers 4 | `tools/verify_xex.py --plugin`: `XEX structure: OK` |
+| Plugin base | `0x91429000` (from xsdk notes; NOT checked against any console) | workflow input default |
 
-## Exact commands to reproduce on a Linux host with network access
+The artifact zip could not be downloaded to this session (proxy refused the storage host), so the checksum above is taken from the job log. Download `xenon-bridge-probe-xex` from the run page to confirm it.
 
-```sh
-git clone https://github.com/xenosworks/xsdk ~/xsdk
-export XSDK_ROOT="$HOME/xsdk" XSDK_TOOLCHAIN="$HOME/xsdk-gcc"
-PLUGIN_BASE=0x91429000 ./tools/build_xex_probe.sh --bootstrap   # ~10 GB disk, 136 MB downloads
-python3 tools/verify_xex.py --plugin build/xex-probe/<probe>.xex
-```
+## What this does and does not prove
+- Proves: the XEX2 probe compiles and links with xsdk's plugin path on a clean Linux runner, and its header marks it as a system-DLL module.
+- Does NOT prove: DashLaunch loads it (H2), that it writes its log on a console (H3), or that it is stable. Those are hardware steps and remain BLOCKED.
 
-`PLUGIN_BASE` is a placeholder from xsdk notes. It must be checked against the console's loaded modules before any load test, as `docs/XEX-BUILD-PATH.md` says.
+## Notes on CI
+- The toolchain cache was not restored in run 47549901200 (cache miss), so the bootstrap ran again (about 25 minutes). The earlier run that built it did not leave a usable cache entry.
+- Fixed during this pass: `build_xex_probe.sh` now builds `build/libxsdk.a` as well as `libxsdk_plugin.a`, which CMake's compiler check needs.
 
-## Not done in this pass
-- No Xbox USB host code, no RNDIS transport, no XNet integration. The REV3 documents already state these are missing.
-- No diagnostic log writer on the console beyond the probe's two lines.
+## Next hardware-facing steps
+1. Pick a `PLUGIN_BASE` not used by any module on the console. Do not reuse one.
+2. Load the XEX through DashLaunch on the Trinity console (H2) and check the log file (H3).
