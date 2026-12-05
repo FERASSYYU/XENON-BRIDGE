@@ -64,7 +64,9 @@ fi
 
 TOOLCHAIN_PREFIX="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
 echo "[2/4] Building xsdk plugin runtime..."
-make -C "$XSDK_ROOT" -j"$JOBS" "TOOLCHAIN=$TOOLCHAIN_PREFIX" build/libxsdk_plugin.a
+# libxsdk.a is the link library CMake's compiler check and xsdk.cmake need; libxsdk_plugin.a is the plugin runtime.
+make -C "$XSDK_ROOT" -j"$JOBS" "TOOLCHAIN=$TOOLCHAIN_PREFIX" build/libxsdk.a build/libxsdk_plugin.a
+[[ -s "$XSDK_ROOT/build/libxsdk.a" ]] || fail "libxsdk.a was not produced"
 [[ -s "$XSDK_ROOT/build/libxsdk_plugin.a" ]] || fail "libxsdk_plugin.a was not produced"
 
 echo "[3/4] Compiling and packaging XEX2 probe..."
