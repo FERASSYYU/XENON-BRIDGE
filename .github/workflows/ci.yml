@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Workflow A: repository validation
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Repository structure, doc links, secrets, forbidden SDK binaries
+        run: python3 tools/check_repo.py
+      - name: Workflow YAML is valid
+        run: python3 -c "import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" .github/workflows/*.yml
+      - name: Tool scripts compile
+        run: python3 -m py_compile tools/*.py
+      - name: XEX verifier and packager self-test (synthetic header, not a real XEX)
+        run: |
+          python3 - <<'PY'
+          import struct
+          open("syn.xex","wb").write(struct.pack(">4sIIIII",b"XEX2",0x0A,0x2000,0,0x100,2)+b"\0"*0x3000)
+          open("bad.xex","wb").write(b"MZ"+b"\0"*0x3000)
+          PY
+          python3 tools/verify_xex.py --plugin syn.xex
+          if python3 tools/verify_xex.py --plugin bad.xex; then echo "verifier accepted a bad file"; exit 1; fi
+          if python3 tools/package_release.py --xex missing.xex --out out; then echo "packager accepted a missing XEX"; exit 1; fi
+
+  # Workflow B: host-side protocol tests
+  host-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run protocol tests (${{ matrix.cc }})
+        run: make test CC=${{ matrix.cc }} SHELL=/bin/bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protocol-test-results-${{ matrix.cc }}
+          path: build/protocol_test_results.txt
+
+  # Workflow C: sanitizers, static analysis, fuzzing
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make sanitize CC=clang SHELL=/bin/bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protocol-test-results-sanitizers
+          path: build/protocol_test_results_san.txt
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: cppcheck (fails on any warning, style or portability finding)
+        run: |
+          cppcheck --std=c99 --enable=warning,style,portability --inconclusive \
+            --error-exitcode=1 --inline-suppr -q src/core tests/host fuzz
+      - name: gcc -fanalyzer
+        run: |
+          for f in src/core/*.c; do gcc -std=c99 -O1 -Wall -Wextra -Wpedantic -Wconversion -Werror -fanalyzer -c "$f" -o /dev/null; done
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang with libFuzzer runtime
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-rt-dev
+      - name: Fuzz untrusted-input parsers (60 s each)
+        run: make fuzz FUZZ_TIME=60 SHELL=/bin/bash
+
+  # Workflow D/E/F: Xbox plugin build, XEX verification, packaging.
+  # Runs only where a legally obtained toolchain exists (self-hosted runner labelled "xbox-build").
+  # Enable by setting repository variable XBOX_BUILD_ENABLED=true. No SDK binaries are committed or uploaded.
+  xbox-build:
+    if: vars.XBOX_BUILD_ENABLED == 'true'
+    runs-on: [self-hosted, xbox-build]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Require Xbox plugin sources (fail instead of faking success)
+        shell: bash
+        run: |
+          test -d src/xbox || { echo "::error::src/xbox does not exist yet: there is nothing to build"; exit 1; }
+          test -x tools/build_xex.sh || { echo "::error::tools/build_xex.sh missing: no verified build procedure"; exit 1; }
+      - name: Build plugin
+        shell: bash
+        run: tools/build_xex.sh 2>&1 | tee build.log
+      - name: Verify XEX structure (plugin flags)
+        shell: bash
+        run: python3 tools/verify_xex.py --plugin build/XENON-BRIDGE.xex
+      - name: Package manifest, checksums, zip
+        shell: bash
+        run: |
+          python3 tools/package_release.py --xex build/XENON-BRIDGE.xex --out dist \
+            --extra build.log --toolchain "${XBOX_TOOLCHAIN_DESC:-unspecified}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xenon-bridge-xex
+          path: dist/
+
+  # Final gate: succeeds only if every required job succeeded. The Xbox build is reported honestly.
+  ci-result:
+    if: always()
+    needs: [validate, host-tests, sanitizers, static-analysis, fuzz, xbox-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | python3 -c '
+          import json,sys
+          needs=json.load(sys.stdin); bad=[]
+          for name,v in needs.items():
+              r=v["result"]; print(f"{name}: {r}")
+              if name=="xbox-build":
+                  if r=="skipped": print("NOTE: Xbox build was NOT run (no toolchain runner enabled). Build verification is BLOCKED, not passed.")
+                  elif r!="success": bad.append(name)
+              elif r!="success": bad.append(name)
+          sys.exit(1 if bad else 0)'
