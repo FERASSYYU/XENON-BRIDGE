@@ -1,0 +1,104 @@
+name: XEX probe build
+
+# Builds the xsdk-based XEX2 system-plugin probe on a GitHub-hosted runner.
+# The toolchain is built from upstream GNU sources (needs internet, ~1-2 h), so it is cached.
+# A green run proves the XEX is produced and structurally valid. It does NOT prove the Xbox loads it.
+
+on:
+  push:
+    branches: [feature/**, main]
+    paths:
+      - "xex_probe/**"
+      - "tools/build_xex_probe.sh"
+      - "tools/verify_xex.py"
+      - "tools/package_release.py"
+      - ".github/workflows/xex-build.yml"
+  workflow_dispatch:
+    inputs:
+      plugin_base:
+        description: "Plugin image base (4 KiB aligned, 0x90000000-0x9FFFF000). Must be unused on the console."
+        required: false
+        default: "0x91429000"
+
+permissions:
+  contents: read
+
+env:
+  XSDK_REPO: xenosworks/xsdk
+  # Pinned xsdk commit audited on 2026-12-05 (docs/research/DEPENDENCY_AUDIT.md)
+  XSDK_REF: 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+  XSDK_TOOLCHAIN: ${{ github.workspace }}/../xsdk-gcc
+
+jobs:
+  build-xex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          path: xenon-bridge
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.XSDK_REPO }}
+          ref: ${{ env.XSDK_REF }}
+          path: xsdk
+
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build make python3 bison flex texinfo \
+            libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev xz-utils
+
+      - name: Restore toolchain cache
+        id: tc-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.XSDK_TOOLCHAIN }}
+          key: xsdk-gcc-${{ env.XSDK_REF }}-${{ hashFiles('xsdk/tools/toolchain/**') }}
+
+      - name: Build toolchain (cache miss only)
+        if: steps.tc-cache.outputs.cache-hit != 'true'
+        working-directory: xenon-bridge
+        env:
+          JOBS: "4"
+        run: |
+          # Bootstrap downloads and verifies GNU sources; WORK is removed afterwards to save disk.
+          export XSDK_ROOT="$GITHUB_WORKSPACE/xsdk" XSDK_TOOLCHAIN
+          PLUGIN_BASE=0x91429000 ./tools/build_xex_probe.sh --bootstrap || true
+          test -x "$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-gcc" || { echo "::error::toolchain bootstrap failed, see log above"; exit 1; }
+          rm -rf "${XSDK_TOOLCHAIN}-work"
+          df -h /
+
+      - name: Build probe XEX
+        working-directory: xenon-bridge
+        env:
+          PLUGIN_BASE: ${{ inputs.plugin_base || '0x91429000' }}
+        run: |
+          export XSDK_ROOT="$GITHUB_WORKSPACE/xsdk"
+          ./tools/build_xex_probe.sh 2>&1 | tee build.log
+          test -s build/xex-probe/xenon_bridge_probe.xex
+
+      - name: Verify XEX as plugin
+        working-directory: xenon-bridge
+        run: |
+          python3 tools/verify_xex.py --plugin build/xex-probe/xenon_bridge_probe.xex | tee xex-verify.txt
+          python3 tools/verify_xex.py --plugin --json build/xex-probe/xenon_bridge_probe.xex > xex-verify.json
+
+      - name: Package manifest and checksums
+        working-directory: xenon-bridge
+        run: |
+          python3 tools/package_release.py --xex build/xex-probe/xenon_bridge_probe.xex --out dist \
+            --extra build.log xex-verify.txt --toolchain "xsdk ${XSDK_REF} gcc-15.3.0 (see build.log)"
+          cat dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xenon-bridge-probe-xex
+          path: xenon-bridge/dist/
+          if-no-files-found: error
