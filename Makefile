@@ -35,3 +35,9 @@ fuzz:
 	$(BUILD)/fuzz_usbdesc -max_total_time=$(FUZZ_TIME)
 
 .PHONY: fuzz
+
+# REV3 overlay tests (rate, packet queue, wire parsers, concurrent SPSC) via the local test script.
+rev3:
+	sh tools/run_local_tests.sh
+
+.PHONY: rev3

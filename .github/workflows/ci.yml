@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and run protocol tests (${{ matrix.cc }})
         run: make test CC=${{ matrix.cc }} SHELL=/bin/bash
+      - name: REV3 overlay tests (queue, rate, wire parsers)
+        run: CC=${{ matrix.cc }} sh tools/run_local_tests.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
